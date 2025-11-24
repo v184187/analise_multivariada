@@ -1,0 +1,614 @@
+---
+title: "UltimaVersao"
+output: html_document
+date: "2025-11-22"
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+Primeiro, vamos ler o dataset e importar parte das libs que usaremos
+
+```{r}
+library(readxl)
+library(ggplot2)
+library(dplyr)
+library(stringr)
+library(psych)    
+library(tidyr)
+library(dplyr)
+library(stringr)
+library(missMDA)
+library(ggplot2)
+library(biotools)
+
+
+df <- read_xlsx("Van Giffen Measurement Data.xlsx")
+str(df)
+```
+ 
+ 
+Vamos checar se existe alguma relação visivel entre o local e os periodos, usando a coluna 'Start Period' e tambem a 'End Period'
+ 
+ 
+ 
+```{r}
+library(patchwork) # Serve p concatenar os plots
+p1 = ggplot(df, aes(x = Longitude, y = Latitude, color = `Start Period`)) +
+  geom_point(size = 2, alpha = 0.7) +
+  labs(
+    title = "Localização dos cranios",
+    subtitle = "Colorido por periodo inicial",
+    x = "Longitude",
+    y = "Latitude",
+    color = "Periodos"
+  )
+
+p2 = ggplot(df, aes(x = Longitude, y = Latitude, color = `End Period`)) +
+  geom_point(size = 2, alpha = 0.7) +
+  labs(
+    title = "Localização dos cranios",
+    subtitle = "Colorido por periodo final",
+    x = "Longitude",
+    y = "Latitude",
+    color = "Periodos"
+  )
+ 
+
+ 
+ggsave("plot_col_original.png", p1 + p2, width = 14, height = 6, dpi = 300)
+p1 + p2
+```
+ 
+Possivelmente existe algum padrao notavel se agruparmos os periodos similares, para diminuir a quantidade de cores
+ 
+ 
+```{r}
+df$start_age <- df$`Start Period`
+df$end_age   <- df$`End Period`
+
+df$start_age[ df$start_age == "Late Iron Age" ]       <- "Iron"
+df$start_age[ df$start_age == "Middle Iron Age" ]     <- "Iron"
+df$start_age[ df$start_age == "Early Iron Age" ]      <- "Iron"
+df$start_age[ df$start_age == "Iron Age" ]            <- "Iron"
+
+df$start_age[ df$start_age == "Roman Age" ]           <- "Roman"
+df$start_age[ df$start_age == "Middle Roman Age" ]    <- "Roman"
+
+df$start_age[ df$start_age == "Middle Ages" ]         <- "Middle"
+df$start_age[ df$start_age == "Early Middle Ages B" ] <- "Middle"
+df$start_age[ df$start_age == "Early Middle Ages D" ] <- "Middle"
+df$start_age[ df$start_age == "Late Middle Ages" ]    <- "Middle"
+df$start_age[ df$start_age == "Late Middle Ages A" ]  <- "Middle"
+df$start_age[ df$start_age == "Late Middle Ages B" ]  <- "Middle"
+
+df$start_age[ df$start_age == "Modern Era" ]         <- "Modern"
+
+
+
+df$end_age[ df$end_age == "Late Iron Age" ]           <- "Iron"
+df$end_age[ df$end_age == "Middle Iron Age" ]         <- "Iron"
+df$end_age[ df$end_age == "Early Iron Age" ]          <- "Iron"
+df$end_age[ df$end_age == "Iron Age" ]                <- "Iron"
+
+df$end_age[ df$end_age == "Roman Age" ]               <- "Roman"
+df$end_age[ df$end_age == "Middle Roman Age" ]        <- "Roman"
+
+df$end_age[ df$end_age == "Middle Ages" ]             <- "Middle"
+df$end_age[ df$end_age == "Early Middle Ages B" ]     <- "Middle"
+df$end_age[ df$end_age == "Early Middle Ages D" ]     <- "Middle"
+df$end_age[ df$end_age == "Late Middle Ages" ]        <- "Middle"
+df$end_age[ df$end_age == "Late Middle Ages A" ]      <- "Middle"
+df$end_age[ df$end_age == "Late Middle Ages B" ]      <- "Middle"
+
+df$end_age[ df$end_age == "Modern Era" ]             <- "Modern"
+ 
+```
+
+Plotando agrupado, ainda nao vemos nenhuma padrao relevante.
+ 
+```{r}
+p1 = ggplot(df, aes(x = Longitude, y = Latitude, color = start_age)) +
+  geom_point(size = 2, alpha = 0.7) +
+  labs(
+    title = "Localização dos cranios",
+      subtitle = "Colorido por periodos iniciais agrupados",
+    x = "Longitude",
+    y = "Latitude",
+    color = "Periodos Iniciais Agrupados"
+  )
+
+p2 = ggplot(df, aes(x = Longitude, y = Latitude, color = end_age)) +
+  geom_point(size = 2, alpha = 0.7) +
+  labs(
+    title = "Localização dos cranios",
+    subtitle = "Colorido por periodos finais agrupados",
+    x = "Longitude",
+    y = "Latitude",
+    color = "Periodos Finais Agrupados"
+  )
+ 
+
+ 
+
+ggsave("plot_col_nova.png", p1 + p2, width = 14, height = 6, dpi = 300)
+p1 + p2
+```
+ Agora, vamos focar em definir as colunas com o ano estimado.  Primeiro, criamos uma coluna com o ano inicial e final do Start Range. 
+
+
+```{r}
+df$iniStart <- NA_real_
+df$fimStart   <- NA_real_
+
+for (i in seq_len(nrow(df))) {
+  val <- df$`Start Period`[i]
+
+  if (is.na(val)) {
+    df$iniStart[i] <- NA
+    df$fimStart[i]   <- NA
+
+  } else if (grepl("Late Iron Age", val)) {
+    df$iniStart[i] <- -250
+    df$fimStart[i]   <- -13
+
+  } else if (grepl("Middle Iron Age", val)) {
+    df$iniStart[i] <- -500
+    df$fimStart[i]   <- -250
+
+  } else if (grepl("Early Iron Age", val)) {
+    df$iniStart[i] <- -800
+    df$fimStart[i]   <- -500
+
+  } else if (grepl("Iron Age", val)) {
+    df$iniStart[i] <- -800
+    df$fimStart[i]   <- -13
+
+  } else if (grepl("Middle Roman Age", val)) {
+    df$iniStart[i] <- 70
+    df$fimStart[i]   <- 269
+
+  } else if (grepl("Roman Age", val)) {
+    df$iniStart[i] <- -12
+    df$fimStart[i]   <- 449
+
+  } else if (grepl("Early Middle Ages B", val)) {
+    df$iniStart[i] <- 525
+    df$fimStart[i]   <- 724
+
+  } else if (grepl("Early Middle Ages D", val)) {
+    df$iniStart[i] <- 900
+    df$fimStart[i]   <- 1049
+
+  } else if (grepl("Middle Ages", val)) {
+    df$iniStart[i] <- 450
+    df$fimStart[i]   <- 1499
+
+  } else {
+    df$iniStart[i] <- NA
+    df$fimStart[i]   <- NA
+  }
+}
+```
+
+
+
+Agora o mesmo para o End Range
+
+
+```{r}
+df$iniEnd <- NA_real_
+df$fimEnd <- NA_real_
+
+for (i in seq_len(nrow(df))) {
+  val <- df$`End Period`[i]
+
+  if (is.na(val)) {
+    df$iniEnd[i] <- NA
+    df$fimEnd[i] <- NA
+
+  } else if (grepl("Late Middle Ages A", val)) {
+    df$iniEnd[i] <- 1050
+    df$fimEnd[i] <- 1249
+
+  } else if (grepl("Late Middle Ages B", val)) {
+    df$iniEnd[i] <- 1250
+    df$fimEnd[i] <- 1499
+
+  } else if (grepl("Late Middle Ages", val)) {
+    df$iniEnd[i] <- 1050
+    df$fimEnd[i] <- 1499
+
+  } else if (grepl("Middle Ages", val)) {
+    df$iniEnd[i] <- 450
+    df$fimEnd[i] <- 1499
+
+  } else if (grepl("Modern Era", val)) {
+    df$iniEnd[i] <- 1500
+    df$fimEnd[i] <- 1949
+
+  } else if (grepl("Middle Roman Age", val)) {
+    df$iniEnd[i] <- 70
+    df$fimEnd[i] <- 269
+
+  } else if (grepl("Roman Age", val)) {
+    df$iniEnd[i] <- -12
+    df$fimEnd[i] <- 449
+
+  } else if (grepl("Late Iron Age", val)) {
+    df$iniEnd[i] <- -250
+    df$fimEnd[i] <- -13
+
+  } else if (grepl("Middle Iron Age", val)) {
+    df$iniEnd[i] <- -500
+    df$fimEnd[i] <- -250
+
+  } else if (grepl("Early Iron Age", val)) {
+    df$iniEnd[i] <- -800
+    df$fimEnd[i] <- -500
+
+  } else if (grepl("Iron Age", val)) {
+    df$iniEnd[i] <- -800
+    df$fimEnd[i] <- -13
+
+  } else if (grepl("Early Middle Ages B", val)) {
+    df$iniEnd[i] <- 525
+    df$fimEnd[i] <- 724
+
+  } else if (grepl("Early Middle Ages D", val)) {
+    df$iniEnd[i] <- 900
+    df$fimEnd[i] <- 1049
+
+  } else {
+    df$iniEnd[i] <- NA
+    df$fimEnd[i] <- NA
+  }
+}
+```
+
+ 
+
+Agora, podemos definir os anos estimados em cada um dos 3 metodos. 
+
+```{r}
+df$ano1 <- NA_real_
+for (i in seq_len(nrow(df))) {
+  if (is.na(df$iniEnd[i]) || is.na(df$fimEnd[i])) {
+    df$ano1[i] <- NA_real_
+  } else {
+    df$ano1[i] <- (df$iniEnd[i] + df$fimEnd[i]) / 2
+  }
+}
+
+df$ano2 <- NA_real_
+for (i in seq_len(nrow(df))) {
+  if (is.na(df$iniStart[i]) || is.na(df$fimStart[i])) {
+    df$ano2[i] <- NA_real_
+  } else {
+    df$ano2[i] <- (df$iniStart[i] + df$fimStart[i]) / 2
+  }
+}
+
+df$ano3 <- NA_real_
+for (i in seq_len(nrow(df))) {
+  if (is.na(df$iniStart[i]) || is.na(df$fimEnd[i])) {
+    df$ano3[i] <- NA_real_
+  } else {
+    df$ano3[i] <- (df$iniStart[i] + df$fimEnd[i]) / 2
+  }
+}
+
+
+```
+
+
+Agora, podemos separar em dois grupos
+
+```{r}
+df$grupo1 <- NA_character_
+df$grupo2 <- NA_character_
+df$grupo3 <- NA_character_
+
+for (i in seq_len(nrow(df))) {
+  if (!is.na(df$ano1[i]) && df$ano1[i] < 1000) {
+    df$grupo1[i] <- "A"
+  } else if(!is.na(df$ano1[i]) ) {
+    df$grupo1[i] <- "B"
+  }
+
+  if (!is.na(df$ano2[i]) && df$ano2[i] < 0) {
+    df$grupo2[i] <- "A"
+  } else if(!is.na(df$ano2[i]) ) {
+    df$grupo2[i] <- "B"
+  }
+
+  if (!is.na(df$ano3[i]) && df$ano3[i] < 700) {
+    df$grupo3[i] <- "A"
+  } else if (!is.na(df$ano3[i])){
+    df$grupo3[i] <- "B"
+  }
+}
+
+df
+```
+ 
+Agora, vamos padronizar um pouco as colunas com medidas para facilitar  
+ 
+```{r}
+numerico <- function(x) {
+  x <- str_replace_all(x, ",", ".")
+  as.numeric(x)
+}
+
+df <- df %>%
+  mutate(
+    A_Sp = str_extract(`A-S (S')`, "(?<=\\().*?(?=\\))"),
+    A_Sp = numerico(A_Sp),
+
+    A_S  = str_replace(`A-S (S')`, "\\(.*?\\)", ""),
+    A_S  = numerico(str_trim(A_S)),
+
+    PM4  = numerico(PM4)  
+  )
+
+```
+  
+Vamos separar as colunas com medidas do cranio e mandibula
+ 
+ 
+```{r}
+cols_medidas <- c(
+  "C-C'", "C-D", "A-C", "A-D", "D-mu", "L-L'", "J-J'", "H-H'",
+  "F-F'", "S-Q'", "D-Q'", "D-S", "DIII", "DIII-IV", "DII-III",
+  "T-T'", "E-E'", "Eps-Eps’", "C-S", "B-s",
+  "A_S", "A_Sp","SS stud", "PM4", "ba"
+)
+# Outra lib tem select
+medidas_df <- df %>% dplyr::select(all_of( cols_medidas))
+medidas_df <- medidas_df %>%
+  mutate(across(everything(), ~ as.numeric(as.character(.))))
+ 
+```
+ 
+
+Fazendo uma exploração basica para procurar diferenças entre as medidas nesses grupos
+
+```{r}
+medidas_plot <- df %>%
+  dplyr::select(grupo1, all_of(cols_medidas)) %>%
+  pivot_longer(
+    cols = all_of(cols_medidas),
+    names_to  = "variavel",
+    values_to = "valor"
+  ) %>%
+  filter(!is.na(grupo1), !is.na(valor))
+
+
+a= ggplot(medidas_plot, aes(x = valor, color = grupo1, fill = grupo1)) +
+  geom_density(alpha = 0.25, linewidth = 0.8, adjust = 1) +
+  facet_wrap(~ variavel, scales = "free", ncol = 5) +
+  labs(
+    title = "Densidade das medidas por grupo (grupo1, A vs B)",
+    x = "Valor da medida",
+    y = "Densidade",
+    color = "Grupo",
+    fill  = "Grupo"
+  ) +
+  theme_minimal()
+ggsave("plots_explorando.png", a, width = 14, height = 6, dpi = 300)
+a
+```
+ 
+
+ 
+Vamos checar a porcentagem de NAs em cada uma dessas colunas 
+ 
+```{r}
+
+pctna <- medidas_df %>%
+  summarise(across(everything(), ~ mean(is.na(.)) * 100)) %>%
+  pivot_longer(everything(), names_to = "Colunas", values_to = "Porcentagem de valores faltantes") %>%
+  arrange(desc(`Porcentagem de valores faltantes`))
+
+pctna
+```
+ 
+Vamos checar entre os pares de colunas, o minimo de valor que nao sao NA 
+ 
+```{r}
+vari <- colnames(medidas_df)
+p <- length(vari)
+
+minimo <- matrix(
+  NA_integer_, 
+  nrow = p, ncol = p,
+  dimnames = list(vari, vari)
+)
+ 
+# matriz toda
+for (i in seq_len(p)) {
+  xi <- medidas_df[[i]]
+  for (j in seq_len(p)) {
+    yj <- medidas_df[[j]]
+    minimo[i, j] <- sum(!is.na(xi) & !is.na(yj))
+  }
+}
+
+min(minimo)
+
+ 
+
+```
+ 
+Vamos remover as colunas colunas com mais de 30% de NA.
+```{r}
+cols_medidas <- c(
+  "C-C'", "C-D", "A-C", "A-D",   "L-L'", "J-J'",  
+  "S-Q'", "D-Q'", "D-S", "DIII", "DIII-IV", "DII-III",
+  "T-T'", "E-E'", "Eps-Eps’", "C-S", "B-s",
+  "A_S",  "PM4"  
+)
+medidas_df <- df %>% dplyr::select(all_of( cols_medidas))
+medidas_df <- medidas_df %>%
+  mutate(across(everything(), ~ as.numeric(as.character(.))))
+
+```
+ 
+Assim, o par com menos valores em comum agora tem 304
+```{r}
+vari <- colnames(medidas_df)
+p <- length(vari)
+
+minimo <- matrix(
+  NA_integer_, 
+  nrow = p, ncol = p,
+  dimnames = list(vari, vari)
+)
+ 
+# matriz toda
+for (i in seq_len(p)) {
+  xi <- medidas_df[[i]]
+  for (j in seq_len(p)) {
+    yj <- medidas_df[[j]]
+    minimo[i, j] <- sum(!is.na(xi) & !is.na(yj))
+  }
+}
+
+min(minimo)
+
+```
+
+
+
+
+
+
+
+
+
+Manova poderia ser uma forma interessante de comparar os dois grupos, no entanto fazendo um teste de hipotese (com 128 amostras) na covariancia dos dois grupos usando as medidas que temos, o resultados é o seguinte (dentre as 3 formas de dividir, esse é a menos pior, com p valor mais alto):
+
+```{r}
+dados_box <- df %>%
+  filter(!is.na(grupo1)) %>%         
+  dplyr::select(grupo1, all_of(cols_medidas)) %>%  
+  drop_na()                           
+
+
+X   <- as.matrix(dados_box %>% dplyr::select(-grupo1))
+grp <- dados_box$grupo1
+
+boxM(X, grp)
+```
+
+
+Agora, vamos utilizar a funcao de analise fatorial do pacote psych.   
+ 
+ 
+```{r}
+
+R_pairwise <- cor(medidas_df, use = "pairwise.complete.obs")
+eigen(R_pairwise)
+
+```
+   
+
+Fazendo, agora, o criteria KMO
+
+```{r}
+KMO(medidas_df)
+```
+ 
+Usando o teste de Bartlett: 
+ 
+ 
+```{r}
+cortest.bartlett(R_pairwise, n = nrow(medidas_df))
+```
+
+Assim, podemos fazer a analise fatorial.
+
+```{r}
+fa_resultado <- psych::fa(
+  medidas_df,
+  nfactors = 2,
+  rotate   = "varimax",
+  fm       = "ml",
+  use      = "pairwise"
+)
+
+fa_resultado
+```
+  
+
+Agora adicionamos os score no dataframe
+  
+```{r}
+scores <- as.data.frame(fa_resultado$scores)
+colnames(scores) <- c("F1","F2")
+df <- bind_cols(df, scores) 
+```
+
+ 
+Agora, vamos fazer o mesmo teste de hipotese sobre os grupos na manova, mas usando os scores divididos por grupo2:
+```{r}
+df_scores <- df %>%
+  filter(!is.na(grupo2), !is.na(F1), !is.na(F2))
+X    <- cbind(df_scores$F1, df_scores$F2)
+grp <- df_scores$grupo2
+boxM(X, grp)
+```
+ 
+
+Como a hipotese de as matrizes de covariancia serem iguais nao foi recusada em todos os grupos, vamos continuar e testar a normalidade.
+
+```{r}
+
+XA <- df %>%
+  filter(!is.na(grupo3), !is.na(F1), !is.na(F2)) %>% 
+  filter(grupo3 == "A")
+XA    <- cbind(XA$F1, XA$F2)
+
+XB <- df %>%
+  filter(!is.na(grupo3), !is.na(F1), !is.na(F2)) %>% 
+  filter(grupo3 == "B") 
+XB    <- cbind(XB$F1, XB$F2)
+
+library(MVN)
+
+A <- mvn(
+  data = XA,
+  alpha = 0.05,
+  mvn_test = "mardia"
+)
+
+B <- mvn(
+  data = XB,
+  alpha = 0.05,
+  mvn_test = "mardia"
+)
+A
+
+```
+
+
+Tambem nao rejeitamos a hipotese de normalidade, em nenhum dos dois grupos. Seguindo com a manova:
+ 
+```{r}
+
+  
+dados_manova <- df %>%
+  filter(!is.na(grupo1), !is.na(F1), !is.na(F2))
+ 
+Y <- cbind(dados_manova$F1, dados_manova$F2)
+ 
+fit <- manova(Y ~ grupo1, data = dados_manova)
+ 
+summary(fit, test = "Wilks")   
+
+
+```
+ 
+ 
+ 
